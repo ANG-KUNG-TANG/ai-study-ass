@@ -1,7 +1,9 @@
 name: ai-study-e2e
 services:
   mongo:
-    image: mongo:8.0@sha256:02a0cc7939f5ed38f30f9bc714ef5f682d49baf9350c54acf302ce833087fe8a
+    # MongoDB 7 is unaffected by the Linux 6.19–7.0.13 startup issue (SERVER-121912).
+    # Use only for this disposable test database, never with an existing 8.0 volume.
+    image: mongo:7.0.50@sha256:2e7d41a1f44c2298ee549ab9be485f1e09fc80864b39d55b2a738d7bd8651208
     ports:
       - "127.0.0.1:27037:27017"
     tmpfs:
