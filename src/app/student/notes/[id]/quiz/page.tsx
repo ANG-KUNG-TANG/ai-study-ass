@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { submitQuiz } from "@/services/quiz.service";
+import { useState } from "react";
 import { CheckCircle2, RefreshCw } from "lucide-react";
 import { useNoteContext } from "@/context/NoteContext";
 import { useQuiz } from "@/hooks/useQuiz";
@@ -16,23 +17,31 @@ export default function QuizPage() {
   const { quiz, isLoading, isGenerating, error, generate } = useQuiz(noteId);
 
   const [answers, setAnswers] = useState<Record<string, string>>({});
-  const [submitted, setSubmitted] = useState(false);
+  const [score, setScore] = useState<number | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState(false);
+  const submitted = score !== null;
 
-  const score = useMemo(() => {
-    if (!quiz || !submitted) return null;
-
-    return quiz.questions.reduce((total, question) => {
-      const given = (answers[question.id] ?? "").trim().toLowerCase();
-      const expected = question.answer.trim().toLowerCase();
-      return total + (given === expected ? 1 : 0);
-    }, 0);
-  }, [answers, quiz, submitted]);
+  async function handleSubmit() {
+    if (!quiz || saving || submitted) return;
+    setSaving(true);
+    setSaveError(false);
+    try {
+      const result = await submitQuiz(quiz.id, answers);
+      setScore(result.correct);
+    } catch {
+      setSaveError(true);
+    } finally {
+      setSaving(false);
+    }
+  }
 
   if (!note) return null;
 
   async function handleGenerate(force = false) {
     setAnswers({});
-    setSubmitted(false);
+    setScore(null);
+    setSaveError(false);
 
     await generate({
       questionCount: 10,
@@ -60,7 +69,7 @@ export default function QuizPage() {
         <Button
           className="mt-5"
           onClick={() => void handleGenerate(false)}
-          disabled={isGenerating}
+          disabled={isGenerating || saving}
         >
           {isGenerating ? t("quiz.generating") : t("quiz.generate")}
         </Button>
@@ -85,7 +94,7 @@ export default function QuizPage() {
         <button
           type="button"
           onClick={() => void handleGenerate(true)}
-          disabled={isGenerating}
+          disabled={isGenerating || saving}
           className="flex items-center gap-1.5 text-[12px] text-ink-soft hover:text-ink disabled:opacity-50"
         >
           <RefreshCw size={14} className={isGenerating ? "animate-spin" : ""} />
@@ -129,7 +138,7 @@ export default function QuizPage() {
             {question.questionType === "short_answer" ? (
               <input
                 value={selectedAnswer}
-                disabled={submitted}
+                disabled={submitted || saving || isGenerating}
                 onChange={(event) =>
                   setAnswers((current) => ({
                     ...current,
@@ -151,7 +160,7 @@ export default function QuizPage() {
                       name={question.id}
                       value={option}
                       checked={selectedAnswer === option}
-                      disabled={submitted}
+                      disabled={submitted || saving || isGenerating}
                       onChange={() =>
                         setAnswers((current) => ({
                           ...current,
@@ -208,13 +217,28 @@ export default function QuizPage() {
         </div>
 
         <Button
-          onClick={() => setSubmitted(true)}
-          disabled={submitted || quiz.questions.length === 0}
+          onClick={handleSubmit}
+          disabled={
+            submitted ||
+            saving ||
+            isGenerating ||
+            !quiz.questions.length ||
+            quiz.questions.some((q) => !answers[q.id]?.trim())
+          }
         >
-          {submitted ? t("quiz.submitted") : t("quiz.submit")}
+          {saving
+            ? t("quiz.saving")
+            : submitted
+              ? t("quiz.submitted")
+              : t("quiz.submit")}
         </Button>
       </Card>
 
+      {saveError && (
+        <p role="alert" className="text-[12px] text-coral">
+          {t("quiz.saveError")}
+        </p>
+      )}
       {error && <p className="text-[12px] text-coral">{error}</p>}
     </div>
   );

@@ -84,7 +84,7 @@ export async function upsert(
   const doc = await Knowledge.findOneAndUpdate(
     { noteId: input.noteId },
     { $set: toPersistence(input), $unset: { error: "" } },
-    { new: true, upsert: true, setDefaultsOnInsert: true },
+    { returnDocument: "after", upsert: true, setDefaultsOnInsert: true },
   );
   return toEntity(doc);
 }
@@ -110,7 +110,7 @@ export async function upsertFailed(
         processedAt: "",
       },
     },
-    { new: true, upsert: true, setDefaultsOnInsert: true },
+    { returnDocument: "after", upsert: true, setDefaultsOnInsert: true },
   );
   return toEntity(doc);
 }

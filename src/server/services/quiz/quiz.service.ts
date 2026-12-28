@@ -54,7 +54,7 @@ const quizResponseSchema = z
         .object({
           question: z.string().min(1),
           questionType: z.enum(QUESTION_TYPES),
-          options: z.array(z.string()),
+          options: z.array(z.string().trim()).max(6),
           answer: z.string().min(1),
           explanation: z.string().optional(),
         })
@@ -174,17 +174,58 @@ export function buildQuestionsFromCore(
   return questions.slice(0, count);
 }
 
-function deduplicateQuestions(
-  questions: QuizQuestionInput[],
+// Keep separate candidates until after evidence checks so a rejected answer
+// cannot suppress a later, supported answer to the same question.
+export function selectQuizCandidates(
+  candidates: QuizQuestionInput[],
+  noteId: string,
+  userId: string,
+  types: readonly string[],
+  count: number,
+  grounding: GroundedKnowledge | null,
 ): QuizQuestionInput[] {
+  const eligible = candidates.filter((q) => {
+    if (!types.includes(q.questionType)) return false;
+    if (q.questionType !== "multiple_choice") return true;
+    const options = q.options.map((value) =>
+      value.normalize("NFKC").trim().toLowerCase(),
+    );
+    return options.every(Boolean) && new Set(options).size === options.length;
+  });
+  const valid = validateGroundedQuestions(
+    noteId,
+    validateQuestions(noteId, userId, eligible),
+    grounding,
+  );
   const seen = new Set<string>();
-
-  return questions.filter((question) => {
-    const key = question.question.toLowerCase().replace(/\s+/g, " ").trim();
-
+  const unique = valid.filter((q) => {
+    const key = q.question
+      .normalize("NFKC")
+      .toLowerCase()
+      .replace(/\s+/gu, " ")
+      .trim()
+      .replace(/[?.!]+$/u, "")
+      .trim();
     if (!key || seen.has(key)) return false;
     seen.add(key);
     return true;
+  });
+  return grounding
+    ? selectHighestQualityQuizSet(unique, grounding, count)
+    : unique.slice(0, count);
+}
+
+// The symbolic generator places the answer first. Rotate the correct position
+// across the deck once, before persistence, so reloading preserves option order.
+export function distributeQuizAnswers(
+  questions: QuizQuestionInput[],
+): QuizQuestionInput[] {
+  let position = 0;
+  return questions.map((q) => {
+    if (q.questionType !== "multiple_choice") return q;
+    const options = q.options.filter((value) => value !== q.answer);
+    options.splice(position++ % q.options.length, 0, q.answer);
+    return { ...q, options };
   });
 }
 
@@ -290,21 +331,21 @@ export async function generateQuizWithMetadata(
     : [];
 
   const groundedQuestions = grounding
-    ? buildQuestionsFromGrounding(grounding, count, types)
+    ? buildQuestionsFromGrounding(grounding, count + Math.min(count, 5), types)
     : [];
 
   const sourceQuestions = grounding
     ? []
     : buildQuestionsFromSource(note.content, count, types);
 
-  let questions = deduplicateQuestions([
-    ...groundedQuestions,
-    ...coreQuestions,
-    ...sourceQuestions,
-  ]).slice(0, count);
-
-  questions = validateQuestions(noteId, userId, questions);
-  questions = validateGroundedQuestions(noteId, questions, grounding);
+  let questions = selectQuizCandidates(
+    [...groundedQuestions, ...coreQuestions, ...sourceQuestions],
+    noteId,
+    userId,
+    types,
+    count,
+    grounding,
+  );
 
   const initialQuizQuality = grounding
     ? assessQuizQualityContract(questions, grounding)
@@ -315,7 +356,7 @@ export async function generateQuizWithMetadata(
   let aiFallbackUsed = false;
   let tokensUsed = 0;
 
-  const repairStrategyVersion = "quiz-quality-v2";
+  const repairStrategyVersion = "quiz-quality-v3";
   let repairAttempted = false;
   let repairCacheHit = false;
   let repairAccepted = false;
@@ -404,23 +445,14 @@ export async function generateQuizWithMetadata(
           if (cached) {
             try {
               const cachedQuestions = parseQuizResponse(JSON.stringify(cached));
-              const combined = deduplicateQuestions([
-                ...questions,
-                ...cachedQuestions,
-              ]);
-              const structurallyValid = validateQuestions(
+              const candidate = selectQuizCandidates(
+                [...questions, ...cachedQuestions],
                 noteId,
                 userId,
-                combined,
-              );
-              const validated = validateGroundedQuestions(
-                noteId,
-                structurallyValid,
+                types,
+                count,
                 grounding,
               );
-              const candidate = grounding
-                ? selectHighestQualityQuizSet(validated, grounding, count)
-                : validated.slice(0, count);
               const currentQuality = grounding
                 ? assessQuizQualityContract(questions, grounding)
                 : null;
@@ -488,16 +520,14 @@ export async function generateQuizWithMetadata(
           });
 
           const aiQuestions = parseQuizResponse(aiResult.text);
-          const combined = deduplicateQuestions([...questions, ...aiQuestions]);
-          const structurallyValid = validateQuestions(noteId, userId, combined);
-          const validated = validateGroundedQuestions(
+          const candidate = selectQuizCandidates(
+            [...questions, ...aiQuestions],
             noteId,
-            structurallyValid,
+            userId,
+            types,
+            count,
             grounding,
           );
-          const candidate = grounding
-            ? selectHighestQualityQuizSet(validated, grounding, count)
-            : validated.slice(0, count);
           const currentQuality = grounding
             ? assessQuizQualityContract(questions, grounding)
             : null;
@@ -566,7 +596,7 @@ export async function generateQuizWithMetadata(
   const quiz = await quizRepository.create({
     noteId,
     userId,
-    questions,
+    questions: distributeQuizAnswers(questions),
   });
 
   const confidence = Math.min(

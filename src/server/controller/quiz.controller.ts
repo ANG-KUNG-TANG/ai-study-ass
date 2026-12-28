@@ -1,3 +1,4 @@
+import { submitQuiz } from "@/server/services/learning-stats.service";
 import { z } from "zod";
 import type { NextResponse } from "next/server";
 import { isValidObjectId } from "mongoose";
@@ -142,4 +143,21 @@ export async function deleteQuizController(
 
   await deleteQuiz(id, auth.userId);
   return noContentResponse();
+}
+
+const submissionSchema = z
+  .object({
+    answers: z.record(z.string().max(80), z.string().trim().min(1).max(4000)),
+  })
+  .strict();
+
+export async function submitQuizController(
+  req: Request,
+  context: RouteContext,
+  auth: AuthContext,
+): Promise<NextResponse> {
+  const { id } = await context.params;
+  if (!id || !isValidObjectId(id)) throw new NotFoundError("Quiz");
+  const { answers } = submissionSchema.parse(await readJsonBody(req));
+  return successResponse(await submitQuiz(id, auth.userId, answers));
 }

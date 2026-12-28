@@ -1,104 +1,51 @@
-/**
- * scripts/seed-admin.ts
- *
- * One-time / repeatable admin bootstrap script — NOT an API route.
- * Run manually, locally, with your own DB credentials. Solves the
- * chicken-and-egg problem: register() always sets role="user", and
- * updateUserRole() requires you to already be an admin to call it.
- *
- * Behavior:
- *   - If a user with this email already exists → promote to admin,
- *     force isActive=true (skips email verification).
- *   - If no user exists → create a brand-new admin account directly,
- *     bypassing the normal register() flow (no verification email sent).
- *
- * Usage:
- *   1. Install a TS runner if you don't have one:  npm install -D tsx
- *   2. Set the constants below (or read from env — see note at bottom).
- *   3. Run:  npx tsx scripts/seed-admin.ts
- *
- * Safe to re-run — it's idempotent (upsert-style), so running it twice
- * just confirms the account is already an admin.
- */
-
-import { randomUUID } from "crypto";
+import { randomUUID } from "node:crypto";
 import bcrypt from "bcryptjs";
-import { connectDb, disxonnectDB } from "@/server/config/database"; // adjust path to match your actual location
+import { connectDb, disconnectDB } from "@/server/config/database";
 import { User } from "@/server/models/User";
-import { UserEntity } from "@/server/entities/user.entity";
+import { validatePasswordStrength } from "@/server/entities/user.entity";
+import { registerSchema } from "@/server/validators/auth.validators";
 import { BCRYPT_ROUNDS } from "@/server/utils/constants";
 
-// ─── Configure your admin account here ─────────────────────────────────────
-// Change these before running, or wire them up to process.env if you prefer
-// (e.g. ADMIN_EMAIL, ADMIN_NAME, ADMIN_PASSWORD read via process.env.X).
-
-const ADMIN_EMAIL = "ai-admin@system.io.com";
-const ADMIN_NAME = "ai-study-assistant";
-const ADMIN_PASSWORD = "StrongPassword123!"; // only used if creating a NEW user — meets USER_RULES password strength requirements
-
-// ─────────────────────────────────────────────────────────────────────────
-
+// A one-time local CLI. Never promote or reactivate a pre-existing account.
 async function seedAdmin() {
+  const { name, email, password } = registerSchema.parse({
+    name: process.env.ADMIN_NAME ?? "Study Administrator",
+    email: process.env.ADMIN_EMAIL,
+    password: process.env.ADMIN_PASSWORD,
+  });
+  validatePasswordStrength(password);
+  if (Buffer.byteLength(password) > 72)
+    throw new Error("Password exceeds bcrypt limit");
   await connectDb();
-
-  const email = ADMIN_EMAIL.toLowerCase().trim();
-  const existing = await User.findOne({ email }).exec();
-
+  const existing = await User.findOne({ email });
   if (existing) {
-    if (existing.role === "admin" && existing.isActive) {
-      console.log(`✅ ${email} is already an active admin — nothing to do.`);
+    if (
+      existing.role === "admin" &&
+      existing.isActive &&
+      existing.emailVerified
+    ) {
+      console.log("Admin already exists. No changes made.");
       return;
     }
-
-    existing.role = "admin";
-    existing.isActive = true;
-    await existing.save();
-
-    console.log(
-      `✅ Promoted existing user to admin: ${email} (id: ${existing._id})`,
-    );
-    return;
+    throw new Error("Account already exists");
   }
-
-  // No existing user — create a fresh admin account directly.
-  // We reuse UserEntity.create() for validation/consistency, then
-  // override role/isActive since this bypasses normal registration.
-  const passwordHash = await bcrypt.hash(ADMIN_PASSWORD, BCRYPT_ROUNDS);
-
-  const entity = UserEntity.create({
-    id: randomUUID(),
-    name: ADMIN_NAME,
+  await User.create({
+    _id: randomUUID(),
+    name,
     email,
-    passwordHash,
-    emailVerificationToken: randomUUID(), // required by create(), unused — we activate immediately below
+    passwordHash: await bcrypt.hash(password, BCRYPT_ROUNDS),
+    role: "admin",
+    isActive: true,
+    emailVerified: true,
+    passwordConfigured: true,
   });
-
-  const data = entity.toPersistence();
-
-  const doc = await User.create({
-    _id: data.id,
-    name: data.name,
-    email: data.email,
-    passwordHash: data.passwordHash,
-    role: "admin", // override — entity.create() always sets "user"
-    isActive: true, // override — skip email verification entirely
-    emailVerificationToken: null,
-    emailVerificationExpires: null,
-    refreshTokenId: null,
-  });
-
-  console.log(`✅ Created new admin account: ${email} (id: ${doc._id})`);
-  console.log(
-    `   Password: ${ADMIN_PASSWORD}  (change this after first login)`,
-  );
+  console.log("Admin account created.");
 }
-
 seedAdmin()
-  .catch((err) => {
-    console.error("❌ Seed script failed:", err);
+  .catch(() => {
+    console.error(
+      "Could not create admin. Check database access, unused ADMIN_EMAIL and password requirements.",
+    );
     process.exitCode = 1;
   })
-  .finally(async () => {
-    await disxonnectDB(); // note: matches the existing (typo'd) export name in database.ts
-    process.exit();
-  });
+  .finally(disconnectDB);

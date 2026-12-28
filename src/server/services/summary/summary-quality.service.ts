@@ -75,6 +75,7 @@ export interface SummaryQualityReport {
   scoreOutOf10: number;
   contractPassed: boolean;
   contract: FeatureQualityContractReport;
+  missingMajorFactIds?: string[];
   diagnostics?: {
     unsupportedFactualUnits: string[];
     unsupportedNumericUnits: string[];
@@ -263,9 +264,10 @@ export function assessSummaryQuality(input: {
     mode,
     policy.majorFactLimit,
   );
-  const majorFactCoveredCount = majorFacts.filter((fact) =>
-    factIsRepresented(fact, artifact.summary, factualUnits),
-  ).length;
+  const missingMajorFactIds = majorFacts
+    .filter((fact) => !factIsRepresented(fact, artifact.summary, factualUnits))
+    .map((fact) => fact.id);
+  const majorFactCoveredCount = majorFacts.length - missingMajorFactIds.length;
 
   const requiredSections = selectRequiredSections(
     learningSections,
@@ -783,6 +785,7 @@ export function assessSummaryQuality(input: {
         issue.severity === "error" && coverageCodes.includes(issue.code),
     ),
     issues,
+    missingMajorFactIds,
     diagnostics: {
       unsupportedFactualUnits: unsupportedUnits.slice(0, 8),
       unsupportedNumericUnits: unsupportedNumericUnits.slice(0, 8),

@@ -109,7 +109,7 @@ const LOW_VALUE_SOURCE_TOPIC_RE =
 const SOURCE_NAVIGATION_POINT_RE =
   /^(?:the\s+contents?\s+of\s+(?:the\s+)?(?:remainder|rest)|the\s+remainder\s+of\s+the\s+(?:paper|chapter)|in\s+(?:section|chapter)\s+\d+)\b/iu;
 const PREDICATE_RE =
-  /\b(?:is|are|means?|refers?\s+to|uses?|needs?|requires?|allows?|prevents?|contains?|includes?|represents?|stores?|changes?|repeats?|returns?|receives?|performs?|guides?|helps?|explains?|shows?|connects?|translates?|converts?|selects?|compares?|solves?|provides?|organizes?|organises?)\b/iu;
+  /\b(?:is|are|means?|refers?\s+to|uses?|needs?|requires?|allows?|prevents?|contains?|includes?|represents?|identif(?:y|ies)|stores?|changes?|repeats?|returns?|receives?|performs?|guides?|helps?|explains?|shows?|connects?|translates?|converts?|selects?|compares?|solves?|provides?|organizes?|organises?)\b/iu;
 const STRONG_FACT_TYPES = new Set<AtomicFact["type"]>([
   "definition",
   "rule",

@@ -1,3 +1,4 @@
+import { isSummaryTopicPointUseful } from "@/server/services/summary/summary-topic-learning.service";
 import { generate } from "@/server/services/ai.service";
 import { buildSummaryPrompt } from "@/server/services/summary/summary.prompt";
 import * as noteRepo from "@/server/repositories/note.repo";
@@ -167,18 +168,55 @@ export async function generateSummary(
     );
   }
 
-  const deterministicResult = result;
-  const deterministicQuality = grounding
-    ? assessSummaryQuality({
-        artifact: {
-          summary: result.summary,
-          keyPoints: result.keyPoints,
-          importantConcepts: result.importantConcepts,
-        },
+  let deterministicQuality = grounding
+    ? assessSummaryQuality({ artifact: result, grounding, mode })
+    : null;
+  // Try a bounded, provider-free repair before spending tokens. Only restore
+  // omitted high-priority facts selected by the same evidence and topic checks.
+  if (
+    grounding &&
+    mode === "comprehensive" &&
+    deterministicQuality?.faithful &&
+    deterministicQuality.issues.some(
+      (issue) => issue.code === "LOW_MAJOR_FACT_COVERAGE",
+    )
+  ) {
+    const missing = new Set(deterministicQuality.missingMajorFactIds);
+    const facts = grounding.facts.filter(
+      // Extracted headings can look like facts. Only append complete sentences.
+      (fact) =>
+        missing.has(fact.id) &&
+        fact.verificationStatus === "supported" &&
+        isSummaryTopicPointUseful(fact.content) &&
+        /[.!။。！]$/u.test(fact.content.trim()),
+    );
+    const patch = validateSummaryRepairPatch(
+      {
+        overviewAdditions: [],
+        importantConcepts: [],
+        keyPoints: facts.map((fact) => fact.content),
+      },
+      facts.flatMap((fact) => fact.evidence.map((e) => e.text)).join("\n"),
+    );
+    if (patch) {
+      const candidate = applySummaryRepairPatch(result, patch);
+      const quality = assessSummaryQuality({
+        artifact: candidate,
         grounding,
         mode,
-      })
-    : null;
+      });
+      if (
+        quality.metrics.majorFactCoveredCount >
+          deterministicQuality.metrics.majorFactCoveredCount &&
+        quality.scoreOutOf10 >= deterministicQuality.scoreOutOf10 &&
+        isSummaryRepairImprovement(deterministicQuality, quality)
+      ) {
+        result = candidate;
+        deterministicQuality = quality;
+      }
+    }
+  }
+  const deterministicResult = result;
   const repairPlan =
     grounding && deterministicQuality
       ? buildSummaryRepairPlan({
