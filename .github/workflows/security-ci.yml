@@ -59,3 +59,26 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      - name: Run intelligence smoke tests
+        run: npm run test:smoke
+
+      - name: Prepare browser and isolated services
+        id: services
+        run: |
+          npx playwright install --with-deps chromium --only-shell
+          uname -r
+          docker compose -f compose.e2e.yaml up -d --wait
+
+      - name: Test the production build and workers
+        run: npm run test:e2e
+
+      - name: Show service diagnostics before cleanup
+        if: failure() && steps.services.outcome != 'skipped'
+        run: |
+          docker compose -f compose.e2e.yaml ps -a
+          docker compose -f compose.e2e.yaml logs --no-color --tail=100 mongo redis
+
+      - name: Stop test services
+        if: always()
+        run: docker compose -f compose.e2e.yaml down -v

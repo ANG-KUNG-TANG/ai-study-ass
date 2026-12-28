@@ -92,7 +92,7 @@ export async function initialise(
 
   const doc = await StudyGeneration.findOneAndUpdate({ _id: noteId }, update, {
     upsert: true,
-    new: true,
+    returnDocument: "after",
     setDefaultsOnInsert: true,
   })
     .lean()

@@ -13,6 +13,7 @@ const customJestConfig = {
   testEnvironment: "node",
   modulePathIgnorePatterns: ["<rootDir>/.next/"],
   testPathIgnorePatterns: [
+    "<rootDir>/e2e/",
     "<rootDir>/node_modules/",
     "<rootDir>/.next/",
     "<rootDir>/.intelligence-upgrade-backup/",

@@ -9,7 +9,8 @@ import {
   TrendingUp,
   Upload,
 } from "lucide-react";
-import { useState } from "react";
+import { getLearningStats } from "@/services/quiz.service";
+import { useState, useEffect } from "react";
 
 import { Topbar } from "@/components/layout/Topbar";
 import { DeleteNoteDialog } from "@/components/notes/DeleteNoteDialog";
@@ -33,11 +34,37 @@ export default function DashboardPage() {
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
-  const { notes, meta, isLoading, error, refetch } = useNotes({
+  const { notes, isLoading, error, refetch } = useNotes({
     limit: 3,
     sortBy: "createdAt",
     search: search.trim() || undefined,
   });
+
+  const [stats, setStats] = useState<Awaited<
+    ReturnType<typeof getLearningStats>
+  > | null>(null);
+  const [statsError, setStatsError] = useState(false);
+  const [revision, setRevision] = useState(0);
+  useEffect(() => {
+    if (!user?.id) return;
+    let active = true;
+    getLearningStats()
+      .then((data) => {
+        if (active) {
+          setStats(data);
+          setStatsError(false);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setStats(null);
+          setStatsError(true);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [user?.id, revision]);
 
   const mostRecentNote = notes[0] ?? null;
 
@@ -63,6 +90,7 @@ export default function DashboardPage() {
       await deleteNote(deleteTarget.id);
       setDeleteTarget(null);
       refetch();
+      setRevision((r) => r + 1);
     } catch (cause) {
       setDeleteError(
         cause instanceof Error ? cause.message : t("dashboard.deleteFailed"),
@@ -129,38 +157,41 @@ export default function DashboardPage() {
         </section>
       ) : null}
 
+      {statsError && (
+        <p role="alert" className="mb-3 text-sm text-coral">
+          {t("dashboard.statsError")}{" "}
+          <button
+            className="underline"
+            onClick={() => setRevision((r) => r + 1)}
+          >
+            {t("dashboard.retryStats")}
+          </button>
+        </p>
+      )}
       <section className="mb-7 grid grid-cols-2 border-l border-t border-line sm:grid-cols-4 sm:border-b">
         <StatCard
-          value={meta?.total ?? "—"}
+          value={stats?.notesUploaded ?? "—"}
           label={t("dashboard.notesUploaded")}
           icon={Upload}
           tone="violet"
-          delta="+12%"
-          deltaType="up"
         />
         <StatCard
-          value="—"
+          value={stats?.quizzesCompleted ?? "—"}
           label={t("dashboard.quizzesCompleted")}
           icon={CheckCircle}
           tone="coral"
-          delta="+8%"
-          deltaType="up"
         />
         <StatCard
-          value="—"
+          value={stats?.averageScore == null ? "—" : stats.averageScore + "%"}
           label={t("dashboard.averageScore")}
           icon={TrendingUp}
           tone="sage"
-          delta="+21%"
-          deltaType="up"
         />
         <StatCard
-          value="—"
+          value={stats?.cardsReviewed ?? "—"}
           label={t("dashboard.cardsReviewed")}
           icon={Repeat}
           tone="slate"
-          delta="−3%"
-          deltaType="down"
         />
       </section>
 

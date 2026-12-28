@@ -42,7 +42,7 @@ export default function FlashcardPage() {
     const card = flashcards[currentIndex];
     if (!card) return;
 
-    await rate(card.id, difficulty);
+    if (!(await rate(card.id, difficulty))) return;
     setRevealed(false);
 
     setCurrentIndex((current) =>

@@ -99,6 +99,7 @@ Only use question types from this list: ${types.join(", ")}.
 For multiple_choice, exactly one option must be defensibly correct from the material; distractors must not also be supported as correct answers to the same question.
 For true_false, use False only when the material directly disproves the statement; missing evidence alone is not enough to mark a statement False.
 For short_answer, the answer must be directly supported by the supplied material and must not require outside knowledge.
+Cover different concepts before asking a second question about the same idea. Do not repeat a question with different wording. Preserve units, qualifiers, and numeric values from the evidence.
 Do not reveal the answer in the question text. Base every question strictly on the material below — do not invent facts not present in it.`);
 
   const prompt = [

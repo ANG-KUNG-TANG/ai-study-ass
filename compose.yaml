@@ -1,6 +1,6 @@
 services:
   mongo:
-    image: mongo:8.0@sha256:02a0cc7939f5ed38f30f9bc714ef5f682d49baf9350c54acf302ce833087fe8a
+    image: mongo:8.0.40@sha256:409c6c0c62512e19f2b24460e17d5114ed147d555ef4b782d72c902cb816c81c
     container_name: ai-study-mongo
     restart: unless-stopped
 
@@ -114,7 +114,7 @@ services:
     restart: unless-stopped
     init: true
     command:
-      ["./node_modules/.bin/tsx", "src/server/workers/pdf-ingestion.worker.ts"]
+      ["node", "--import", "tsx", "src/server/workers/pdf-ingestion.worker.ts"]
 
     security_opt:
       - no-new-privileges:true
@@ -207,7 +207,7 @@ services:
           "CMD",
           "node",
           "-e",
-          "fetch('http://127.0.0.1:3000/api/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))",
+          "fetch('http://127.0.0.1:3000/api/health/ready').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))",
         ]
       interval: 30s
       timeout: 5s

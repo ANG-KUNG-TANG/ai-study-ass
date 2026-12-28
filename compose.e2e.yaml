@@ -1,0 +1,27 @@
+name: ai-study-e2e
+services:
+  mongo:
+    # MongoDB 7 is unaffected by the Linux 6.19–7.0.13 startup issue (SERVER-121912).
+    # Use only for this disposable test database, never with an existing 8.0 volume.
+    image: mongo:7.0.50@sha256:2e7d41a1f44c2298ee549ab9be485f1e09fc80864b39d55b2a738d7bd8651208
+    ports:
+      - "127.0.0.1:27037:27017"
+    tmpfs:
+      - /data/db
+    healthcheck:
+      test:
+        ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand({ping:1}).ok"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+  redis:
+    image: redis:8-alpine@sha256:becdda6c7f4b3fb42e42fd7f120bbf5c54c4caaaf16f26da24e4563d2c1f0576
+    ports:
+      - "127.0.0.1:6391:6379"
+    tmpfs:
+      - /data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 5s
+      retries: 20

@@ -415,6 +415,11 @@ const en = {
   "quiz.typeAnswer": "Type your answer",
   "quiz.correct": "Correct",
   "quiz.correctAnswer": "Correct answer: {answer}",
+  "quiz.saving": "Saving…",
+  "quiz.saveError":
+    "Could not save your score. Your answers are still here. Please submit again.",
+  "dashboard.statsError": "Could not load your study statistics.",
+  "dashboard.retryStats": "Try again",
   "quiz.instructions": "Answer the questions and submit your quiz.",
   "quiz.result": "Result",
   "quiz.submitted": "Submitted",
@@ -1367,6 +1372,11 @@ const my: Record<TranslationKey, string> = {
   "quiz.typeAnswer": "သင့်အဖြေကို ရိုက်ထည့်ပါ",
   "quiz.correct": "မှန်ပါသည်",
   "quiz.correctAnswer": "အဖြေမှန်: {answer}",
+  "quiz.saving": "သိမ်းနေသည်…",
+  "quiz.saveError":
+    "ရမှတ်ကို မသိမ်းနိုင်ပါ။ အဖြေများ မပျောက်ပါ။ ထပ်မံတင်သွင်းပါ။",
+  "dashboard.statsError": "လေ့လာမှုစာရင်းကို ရယူ၍မရပါ။",
+  "dashboard.retryStats": "ထပ်မံကြိုးစားပါ",
   "quiz.instructions": "မေးခွန်းများကို ဖြေပြီး တင်သွင်းပါ။",
   "quiz.result": "ရလဒ်",
   "quiz.submitted": "တင်သွင်းပြီးပါပြီ",

@@ -25,49 +25,7 @@
 
 ---
 
-## 📖 Table of Contents
-
-# 🧠 AI Study Assistant
-
-### Turn your study materials into structured, interactive learning experiences.
-
-A full-stack AI-powered learning platform that transforms documents into summaries, concepts, flashcards, quizzes, and evidence-grounded learning support.
-
-[**Live Application**](https://ai-study-ass.vercel.app) · [**Telegram Bot**](https://t.me/aistudyassbot) · [**GitHub Repository**](https://github.com/ANG-KUNG-TANG/ai-study-ass)
-
-</div>
-
----
-
-## Product demo
-
-<!--
-Add your finished demo video here.
-
-Recommended:
-1. Upload the MP4 by editing this README on GitHub.
-2. Wait for GitHub to generate a video attachment URL.
-3. Replace this comment with the generated URL or embed the video using
-   the Markdown link GitHub provides.
-
-Do not invent a video URL or commit a large video file unless intended.
--->
-
-**A short walkthrough should show the complete student journey:**
-
-| Time   | Scene                  | What to demonstrate                                                   |
-| ------ | ---------------------- | --------------------------------------------------------------------- |
-| 0–5s   | Opening                | The challenge of turning course documents into useful study resources |
-| 5–12s  | Product introduction   | Actual AI Study Assistant dashboard                                   |
-| 12–21s | Document upload        | Upload a real sample PDF and show its processing status               |
-| 21–34s | Study generation       | Generated summary, concepts, flashcards, and quiz                     |
-| 34–44s | Knowledge intelligence | Concept map, knowledge tree, and learning path                        |
-| 44–53s | Learning interaction   | AI chat and its supporting evidence                                   |
-| 53–60s | Connected experience   | Telegram integration, live application, and project identity          |
-
-_Use actual screen recordings for application interfaces. Use generated motion graphics only for transitions and supporting visuals. Do not expose personal information, API keys, or private account details._
-
----
+[Quick start](#quick-start) · [Application preview](#application-preview) · [Architecture](#how-the-system-works) · [Configuration](#environment-variables) · [Tests](#testing-and-quality-checks) · [Deployment](#production-deployment)
 
 ## Why I built this
 
@@ -81,10 +39,10 @@ The platform does more than send an uploaded document to an AI model for a summa
 
 ## What it does
 
-AI Study Assistant turns static learning materials into an interactive learning workflow:
+Students can follow this workflow from a browser or through the connected bot.
 
 1. **Upload** course documents and study materials.
-2. **Process** documents through asynchronous ingestion and text extraction.
+2. **Process** PDFs in a background worker and extract DOCX text during upload.
 3. **Structure** the extracted learning content.
 4. **Generate** summaries, concepts, flashcards, quizzes, and explanations.
 5. **Explore** concepts and their relationships through knowledge visualisations.
@@ -114,7 +72,7 @@ flowchart TD
 - **AI-generated summaries** — review condensed, structured learning content.
 - **Key concepts** — identify important ideas from processed material.
 - **Flashcards** — practise recall using question-and-answer cards.
-- **Quizzes** — test understanding with practice questions.
+- **Quizzes** — practise with evidence-checked questions and track your latest scores on the dashboard.
 - **Explanations and AI chat** — ask questions and explore learning content.
 - **Learning visualisations** — inspect concept maps, knowledge trees, and learning paths.
 - **Feedback** — provide feedback about the learning experience.
@@ -177,8 +135,6 @@ Security is considered across the application, HTTP, and container layers.
 
 ## Application preview
 
-The screenshots below are expected to be stored in `docs/screenshots/`. Ensure the files are committed and that their names match exactly; GitHub paths are case-sensitive.
-
 ### Student dashboard
 
 <p align="center">
@@ -197,9 +153,7 @@ Upload learning materials to begin the document-processing workflow.
 
 ### Generated study resources
 
-| Summary                                                                           | Summary notes                                                                      |
-| --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| <img src="./docs/screenshots/summary.png" alt="Generated summary" width="100%" /> | <img src="./docs/screenshots/summary-note.png" alt="Summary notes" width="100%" /> |
+<img src="./docs/screenshots/summary-note.png" alt="Generated study notes" width="900" />
 
 | Key concepts                                                                        | Flashcards                                                                    |
 | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
@@ -265,7 +219,7 @@ flowchart TD
 
 ### AI study generation
 
-Study-generation jobs are processed asynchronously rather than keeping a browser request open for the entire generation process.
+After upload, the worker prepares the document and attempts a summary. Students request quizzes and flashcards when they need them.
 
 ```mermaid
 flowchart TD
@@ -305,6 +259,8 @@ The goal is to combine natural-language generation with structured knowledge and
 flowchart TD
     Student[Student] --> Web[Next.js Application]
     Student --> Telegram[Telegram Bot]
+    Web --> Storage[(Shared disk or private bucket)]
+    Storage --> PDF
     Web --> Mongo[(MongoDB)]
     Web --> Redis[(Redis)]
     Telegram --> Webhook[Telegram Webhook]
@@ -357,7 +313,7 @@ flowchart TD
 | Backend             | Next.js API Routes, Node.js                |
 | Database            | MongoDB, Mongoose                          |
 | Queues              | Redis, BullMQ, IORedis                     |
-| AI                  | Google GenAI                               |
+| AI                  | Gemini and OpenAI                          |
 | Document processing | PDF Parse, Mammoth, Tesseract OCR          |
 | Symbolic reasoning  | Tau-Prolog                                 |
 | Visualisation       | XYFlow (`@xyflow/react`)                   |
@@ -370,224 +326,154 @@ flowchart TD
 
 ## Project structure
 
-```text
-ai-study-assistant/
-├── app/
-│   ├── api/
-│   ├── admin/
-│   ├── student/
-│   └── ...
-├── src/
-│   └── server/
-│       ├── config/
-│       ├── intelligence/
-│       │   └── prolog/
-│       ├── queues/
-│       ├── repositories/
-│       ├── services/
-│       ├── utils/
-│       └── workers/
-│           ├── study-generation.worker.ts
-│           └── pdf-ingestion.worker.ts
-├── docs/
-│   └── screenshots/
-├── public/
-├── Dockerfile
-├── compose.yaml
-├── compose.prod.yaml
-├── next.config.ts
-├── package.json
-├── tsconfig.json
-└── README.md
-```
-
----
+| Path                                           | Responsibility                                               |
+| ---------------------------------------------- | ------------------------------------------------------------ |
+| `src/app`                                      | Next.js pages and HTTP routes                                |
+| `src/components`, `src/hooks`, `src/services`  | UI, state, browser API clients                               |
+| `src/server/controller`, `src/server/services` | Request handling and business logic                          |
+| `src/server/models`, `src/server/repositories` | MongoDB schemas and queries                                  |
+| `src/server/intelligence`                      | Evidence extraction, knowledge graphs and symbolic reasoning |
+| `src/server/queues`, `src/server/workers`      | BullMQ jobs, PDF ingestion and study generation              |
+| `e2e`                                          | Isolated browser and integration tests                       |
 
 ## Quick start
 
-### Requirements
-
-- Node.js 20.9 or later (required by Next.js 16).
-- npm.
-- Docker and Docker Compose for the local service stack.
-
-### 1. Clone the repository
+Use Docker Compose v2 and Node.js 22.16+ or 24. Clone the project and choose **one** workflow. The setup script creates two independent JWT secrets and preserves any existing settings.
 
 ```bash
 git clone https://github.com/ANG-KUNG-TANG/ai-study-ass.git
 cd ai-study-ass
 ```
 
-### 2. Install dependencies
+### Full stack in Docker
 
 ```bash
-npm install
+node scripts/setup-env.mjs docker
+docker compose up -d --build --wait
+docker compose ps
+curl -fsS http://localhost:3000/api/health/ready
 ```
 
-### 3. Configure environment variables
+Open [localhost:3000](http://localhost:3000). Compose starts the web app, both workers, MongoDB and Redis. Edit `.env.docker` and run `docker compose up -d --wait` to apply runtime settings. Inspect failures with `docker compose logs --tail=100 app worker pdf-worker`. Stop with `docker compose down` to retain data.
 
-Create your local environment configuration and provide the database, Redis, authentication, AI, storage, and Telegram settings required by the features you intend to run.
+### Hot reload on the host
 
-See [Environment variables](#environment-variables).
-
-### 4. Start supporting services
+This workflow runs only MongoDB and Redis in Docker. It has separate development volumes. Install Tesseract with English language data on the host for scanned PDFs.
 
 ```bash
-docker compose up --build -d
-```
-
-### 5. Start the development server
-
-```bash
+npm ci
+node scripts/setup-env.mjs
+docker compose -f compose.dev.yaml up -d --wait
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+Run `npm run worker` and `npm run worker:pdf` in two additional terminals from the repository root. Both read `.env.local`. After changing configuration, restart all three processes. Stop host processes with Ctrl+C and then run `docker compose -f compose.dev.yaml down`.
 
-### 6. Start background workers
+### First sign-in
 
-Run the workers in separate terminals. MongoDB and Redis must be reachable.
+New email accounts need verification. To receive links, enable Resend and set an approved sender before registering. For offline verification of the student experience, the browser tests create their own verified test user in a separate test database.
 
-```bash
-npm run worker       # AI study-generation worker
-npm run worker:pdf   # PDF ingestion worker
-```
-
-## Docker development
-
-Start the local service stack:
-
-```bash
-docker compose up --build -d
-```
-
-Check running services:
-
-```bash
-docker compose ps
-```
-
-View logs:
-
-```bash
-docker compose logs -f
-```
-
-Stop the environment:
-
-```bash
-docker compose down
-```
-
-Typical services include:
-
-```text
-ai-study-app
-ai-study-worker
-ai-study-pdf-worker
-ai-study-redis
-ai-study-mongo
-```
+For a new administrator, set `ADMIN_EMAIL`, `ADMIN_PASSWORD` and optionally `ADMIN_NAME` in the shell using a secret manager. Run `node --env-file=.env.local --import tsx scripts/seedAdmin.ts` against the intended host-accessible database. The script never changes an existing account or prints the password. Rotate the password of any account created with the old example credentials.
 
 ## Environment variables
 
-The following are representative variable names. Check the current `.env.example` and deployment configuration for the complete, authoritative list.
+Use [the host template](./.env.example) for `.env.local` and [the container template](./docker.env.example) for `.env.docker`. Keep real values out of source control.
 
-```env
-# Application
-APP_URL=
-APP_PUBLIC_URL=
-
-# Database
-MONGODB_URI=
-
-# Redis
-REDIS_URL=
-
-# Authentication
-JWT_ACCESS_SECRET=
-JWT_REFRESH_SECRET=
-
-# Google OAuth
-GOOGLE_CLIENT_ID=
-GOOGLE_CLIENT_SECRET=
-
-# AI
-GOOGLE_AI_API_KEY=
-
-# Telegram
-TELEGRAM_BOT_TOKEN=
-TELEGRAM_WEBHOOK_SECRET=
-
-# Email
-RESEND_API_KEY=
-```
-
-> Never commit real API keys, passwords, tokens, or private connection strings to GitHub.
+| Setting                                                                  | How to configure it                                                                                                                                                                                         |
+| ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MONGODB_URI`, `REDIS_URL`                                               | URLs reachable from the web and both workers. Bundled services use Docker names inside containers and loopback for the host workflow. BullMQ needs a Redis connection over TCP.                             |
+| `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`                                | Two distinct random strings of at least 32 characters each. Keep them stable across replicas and restarts.                                                                                                  |
+| `APP_URL`, `APP_PUBLIC_URL`                                              | Use the public HTTPS origin in production.                                                                                                                                                                  |
+| `AI_PROVIDER`                                                            | Choose `gemini` with `GEMINI_API_KEY` or `openai` with `OPENAI_API_KEY`. Without a provider, symbolic generation can still produce materials from supported evidence. AI-only features require a valid key. |
+| `EMAIL_ENABLED`, `RESEND_API_KEY`, `EMAIL_FROM`                          | Set the flag to `true` and configure both credentials and sender for verification and password recovery.                                                                                                    |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`        | Set all three for Google login or leave all three blank.                                                                                                                                                    |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET` | Configure these only when using the Telegram webhook.                                                                                                                                                       |
+| `UPLOAD_STORAGE`                                                         | Use `local` with a shared filesystem or `s3` for separate hosts. See [production deployment](#production-deployment).                                                                                       |
 
 ## Available scripts
 
-| Command                 | Description                           |
-| ----------------------- | ------------------------------------- |
-| `npm run dev`           | Start the Next.js development server  |
-| `npm run build`         | Create a production build             |
-| `npm start`             | Run the production build              |
-| `npm run lint`          | Run ESLint                            |
-| `npm run typecheck`     | Run TypeScript type checking          |
-| `npm test`              | Run the Jest test suite               |
-| `npm run test:watch`    | Run Jest in watch mode                |
-| `npm run test:coverage` | Generate a coverage report            |
-| `npm run format`        | Format the codebase with Prettier     |
-| `npm run format:check`  | Check formatting                      |
-| `npm run check`         | Run typecheck, lint, tests, and build |
-| `npm run worker`        | Start the AI study-generation worker  |
-| `npm run worker:pdf`    | Start the PDF ingestion worker        |
-| `npm run docker:build`  | Build the Docker image                |
-| `npm run docker:up`     | Start the Docker Compose stack        |
-| `npm run docker:down`   | Stop the Docker Compose stack         |
-| `npm run docker:logs`   | Follow application container logs     |
-| `npm run docker:prod`   | Start the production Compose stack    |
+| Command                 | Description                                   |
+| ----------------------- | --------------------------------------------- |
+| `npm run dev`           | Start the Next.js development server          |
+| `npm run build`         | Create a production build                     |
+| `npm start`             | Run the production build                      |
+| `npm run lint`          | Run ESLint                                    |
+| `npm run typecheck`     | Run TypeScript type checking                  |
+| `npm test`              | Run the Jest test suite                       |
+| `npm run test:watch`    | Run Jest in watch mode                        |
+| `npm run test:coverage` | Generate a coverage report                    |
+| `npm run format`        | Format the codebase with Prettier             |
+| `npm run format:check`  | Check formatting                              |
+| `npm run check`         | Run all local checks and the production build |
+| `npm run test:e2e`      | Run the browser and worker suite              |
+| `npm run test:smoke`    | Check ontology and evidence extraction        |
+| `npm run worker`        | Start the AI study-generation worker          |
+| `npm run worker:pdf`    | Start the PDF ingestion worker                |
+| `npm run docker:build`  | Build the Docker image                        |
+| `npm run docker:up`     | Start the Docker Compose stack                |
+| `npm run docker:down`   | Stop the Docker Compose stack                 |
+| `npm run docker:logs`   | Follow application container logs             |
+| `npm run docker:prod`   | Start the production Compose stack            |
 
 ## Testing and quality checks
 
-Run the test suite:
+Run from a clean checkout with the host environment configured. Jest uses `.env.test`. The production build reads `.env.local`.
 
 ```bash
-npm test
-```
-
-Run type checking and linting:
-
-```bash
-npm run typecheck
-npm run lint
-```
-
-Run the full pre-merge check:
-
-```bash
+npm ci
+node scripts/setup-env.mjs
+npm audit
 npm run check
 ```
 
----
+The check includes TypeScript, ESLint, Prettier, Jest, both intelligence smoke tests and a production build. The development dependency overrides address advisories in the Jest dependency tree. Recheck them when upgrading Jest.
+
+### Browser and worker integration
+
+Use a non-Vercel standalone build from `npm run check`. These tests use disposable MongoDB and Redis instances on loopback ports 27037 and 6391 and start their own app on port 3198. Keep these ports free for the test stack.
+
+```bash
+npx playwright install chromium --only-shell
+docker compose -f compose.e2e.yaml up -d --wait
+npm run test:e2e
+docker compose -f compose.e2e.yaml down -v
+```
+
+The suite signs in through Chromium, submits answers, checks the dashboard after navigation, verifies ownership and repeat submissions, and uploads a generated PDF through both workers. It uses no live provider credentials.
+
+### Learning statistics
+
+`POST /api/quiz/{id}/submit` accepts an `answers` object keyed by question ID. The server scores every answer against the owned quiz using trimmed case-insensitive text. Each submission replaces the previous score on that quiz. Practice quizzes expose answers for review and are unsuitable for graded exams.
+
+`GET /api/user/learning-stats` returns current notes, completed quizzes, the rounded mean of each completed quiz’s latest percentage, and distinct flashcards reviewed at least once. Deleting or regenerating resources removes their contribution. Previously unsaved attempts cannot be reconstructed. The dashboard shows a dash when no score exists.
 
 ## Production deployment
 
-The web application can be deployed independently from the background workers.
+### Shared-host Docker
 
-```mermaid
-flowchart TD
-    Internet[Internet] --> Web[Next.js Web Hosting]
-    Web --> Mongo[(MongoDB)]
-    Web --> Redis[(Redis)]
-    Web --> AIProvider[AI Provider]
-    Redis --> AIWorker[AI Worker]
-    Redis --> PDFWorker[PDF Worker]
-    AIWorker --> Mongo
-    PDFWorker --> Mongo
-```
+Use `docker compose -f compose.prod.yaml up -d --build --wait` with `.env.docker` configured for external MongoDB and Redis. The production file starts only the app and the two workers. Put an HTTPS reverse proxy in front of port 3000. The web and PDF worker share the named upload volume.
 
-This separation allows web traffic and background workloads to be managed independently. The web application is available at [ai-study-ass.vercel.app](https://ai-study-ass.vercel.app).
+### Separate hosts or Vercel
+
+Deploy the web build and run both workers as long-lived Node processes on a worker host. Use the Dockerfile’s `worker` target for Tesseract and native PDF bindings. Point all processes to the same MongoDB and Redis, and configure private object storage on both the web app and PDF worker.
+
+| Variable         | Amazon S3           | S3-compatible service such as R2                      |
+| ---------------- | ------------------- | ----------------------------------------------------- |
+| `UPLOAD_STORAGE` | `s3`                | `s3`                                                  |
+| `S3_BUCKET`      | Private bucket name | Private bucket name                                   |
+| `S3_REGION`      | Bucket region       | Provider region, e.g. `auto` for R2                   |
+| `S3_ENDPOINT`    | Leave blank         | Provider’s HTTPS API endpoint without the bucket path |
+
+Use an AWS workload role or server-only `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`. Include `AWS_SESSION_TOKEN` for temporary credentials. Scope read, write and delete permissions to the `uploads/` prefix. Set a lifecycle policy for abandoned temporary objects that allows enough time for queued jobs to finish.
+
+The app passes only the file key to Redis. The PDF worker reads the private object, saves extracted content in MongoDB and removes the temporary file after success or terminal failure. Drain pending uploads before switching storage backends. A local path works only if both processes share it. Check the web host’s request size limit before allowing larger uploads.
+
+### Release verification
+
+1. Confirm `GET /api/health` returns 200 for web process liveness.
+2. Monitor `GET /api/health/ready`. It returns 200 when MongoDB, Redis, both queues and both worker heartbeats are healthy. A missing dependency or timeout returns 503. Check worker logs and the admin health dashboard if it stays unhealthy.
+3. Upload a non-sensitive PDF and verify extraction, summary quality, temporary-file deletion, quiz submission and dashboard totals. Readiness alone cannot verify bucket permissions or provider keys.
+4. Test email delivery, Google login and Telegram only when configured. Keep the previous build and its configuration for rollback. Avoid removing persistent volumes during rollback.
 
 ## Architecture decisions
 
@@ -706,4 +592,4 @@ Computer Science / Digital Technology Innovation Student
 
 ## License
 
-This project is currently developed as a personal academic and portfolio project. See the repository's [LICENSE](./LICENSE) file for licensing information.
+This personal academic project has no license file. Contact the author for permission to reuse it.

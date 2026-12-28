@@ -1,0 +1,22 @@
+name: ai-study-dev
+services:
+  mongo:
+    extends:
+      file: compose.yaml
+      service: mongo
+    container_name: ai-study-dev-mongo
+    ports:
+      - "127.0.0.1:27017:27017"
+  redis:
+    extends:
+      file: compose.yaml
+      service: redis
+    container_name: ai-study-dev-redis
+    ports:
+      - "127.0.0.1:6379:6379"
+volumes:
+  mongo_data:
+  redis_data:
+networks:
+  ai-study-network:
+    driver: bridge

@@ -3,26 +3,11 @@ WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 
 FROM base AS deps
-COPY package.json package-lock.json ./
+COPY package.json package-lock.json .npmrc ./
 RUN npm ci
 
-# pdf-parse v2 uses @napi-rs/canvas for DOMMatrix/CanvasFactory.
-# npm lockfiles created on another OS can omit the Linux platform package,
-# so install the exact native binding required by the Docker target.
-ARG TARGETARCH
-RUN set -eux; \
-    if [ ! -f node_modules/@napi-rs/canvas/package.json ]; then \
-      npm install --no-save --no-package-lock @napi-rs/canvas@0.1.80; \
-    fi; \
-    CANVAS_VERSION="$(node -p "require('./node_modules/@napi-rs/canvas/package.json').version")"; \
-    case "${TARGETARCH}" in \
-      arm64) CANVAS_NATIVE="@napi-rs/canvas-linux-arm64-gnu@${CANVAS_VERSION}" ;; \
-      amd64) CANVAS_NATIVE="@napi-rs/canvas-linux-x64-gnu@${CANVAS_VERSION}" ;; \
-      *) echo "Unsupported Docker architecture: ${TARGETARCH}"; exit 1 ;; \
-    esac; \
-    echo "Installing ${CANVAS_NATIVE}"; \
-    npm install --no-save --no-package-lock "${CANVAS_NATIVE}"; \
-    node -e "const c=require('@napi-rs/canvas'); if(typeof c.DOMMatrix!=='function') process.exit(1); console.log('Canvas native binding OK:', process.platform, process.arch, typeof c.DOMMatrix)"
+# Check the native binding installed by npm ci for the target architecture.
+RUN node -e "if(typeof require('@napi-rs/canvas').DOMMatrix!=='function')process.exit(1)"
 
 FROM base AS builder
 COPY --from=deps /app/node_modules ./node_modules
@@ -64,7 +49,7 @@ COPY --from=builder --chown=nextjs:nodejs /app/src ./src
 
 USER nextjs
 
-CMD ["./node_modules/.bin/tsx", "src/server/workers/study-generation.worker.ts"]
+CMD ["node", "--import", "tsx", "src/server/workers/study-generation.worker.ts"]
 
 FROM node:22-bookworm-slim@sha256:d649c27dae7ba0137b3cef5dd75baa422c08dc3d9e3fc0c23dfb172dc3cc6436 AS runner
 WORKDIR /app

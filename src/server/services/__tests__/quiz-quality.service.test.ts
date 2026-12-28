@@ -1,4 +1,8 @@
 import {
+  selectQuizCandidates,
+  distributeQuizAnswers,
+} from "@/server/services/quiz/quiz.service";
+import {
   GROUNDING_SCHEMA_VERSION,
   type AtomicFact,
   type GroundedKnowledge,
@@ -354,5 +358,58 @@ describe("quiz grounded quality validation", () => {
     );
 
     expect(result.rejected).toHaveLength(0);
+  });
+});
+
+describe("quiz candidate selection", () => {
+  const valid: QuizQuestionInput = {
+    question:
+      'Which term is defined as: "the switch selected using the lowest bridge identifier"?',
+    questionType: "multiple_choice",
+    options: ["Root Bridge", "PortFast", "BPDU Guard"],
+    answer: "Root Bridge",
+  };
+  it("rejects unsupported answers before applying the quota and duplicate filter", () => {
+    const result = selectQuizCandidates(
+      [{ ...valid, answer: "PortFast" }, valid],
+      "note",
+      "owner",
+      ["multiple_choice"],
+      1,
+      makeGrounding(),
+    );
+    expect(result).toHaveLength(1);
+    expect(result[0].answer).toBe("Root Bridge");
+    expect(result[0].explanation).toContain("page 1");
+  });
+  it("excludes unrequested types, repeated stems and indistinguishable choices", () => {
+    const result = selectQuizCandidates(
+      [
+        {
+          ...valid,
+          question: "Bad choices?",
+          options: ["Root Bridge", " ROOT BRIDGE "],
+        },
+        valid,
+        { ...valid, question: valid.question.toUpperCase().slice(0, -1) },
+        {
+          ...valid,
+          question: "Another question?",
+          questionType: "short_answer",
+          options: [],
+        },
+      ],
+      "note",
+      "owner",
+      ["multiple_choice"],
+      5,
+      null,
+    );
+    expect(result).toEqual([valid]);
+  });
+  it("varies answer positions while retaining each correct option exactly once", () => {
+    const result = distributeQuizAnswers([valid, valid, valid]);
+    expect(result.map((q) => q.options.indexOf(q.answer))).toEqual([0, 1, 2]);
+    expect(valid.options[0]).toBe("Root Bridge");
   });
 });

@@ -144,7 +144,7 @@ export async function updateReview(
         reviewedAt: input.reviewedAt,
       },
     },
-    { new: true, runValidators: true },
+    { returnDocument: "after", runValidators: true },
   )
     .lean()
     .exec();

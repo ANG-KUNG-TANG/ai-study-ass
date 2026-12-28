@@ -207,7 +207,11 @@ export function applySummaryRepairPatch(
   }
   for (const point of patch.keyPoints) {
     summary = applyIfFits(summary, (value) =>
-      appendBulletToSection(value, "Key Takeaways", point),
+      appendBulletToSection(
+        value,
+        value.includes("## Key Points\n") ? "Key Points" : "Key Takeaways",
+        point,
+      ),
     );
   }
   // Concepts remain validation metadata for the deterministic topic model.

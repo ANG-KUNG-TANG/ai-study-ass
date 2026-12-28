@@ -19,6 +19,8 @@ export interface QuizPersistence {
   noteId: string;
   userId: string;
   questions: QuizQuestionDocument[];
+  completedAt?: Date;
+  scorePercent?: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -75,6 +77,8 @@ const quizSchema = new Schema<QuizPersistence>(
       index: true,
     },
 
+    completedAt: Date,
+    scorePercent: { type: Number, min: 0, max: 100 },
     questions: {
       type: [quizQuestionSchema],
       required: true,

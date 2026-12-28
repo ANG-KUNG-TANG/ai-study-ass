@@ -191,7 +191,7 @@ export async function updateReviewForUser(
       },
     },
     {
-      new: true,
+      returnDocument: "after",
     },
   )
     .lean<FlashcardRecord>()
